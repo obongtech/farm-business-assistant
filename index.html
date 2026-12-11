@@ -1,0 +1,234 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Farm Business Assistant</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+  background: #f3f6f2;
+  color: #203328;
+}
+header {
+  background: #174d32;
+  color: white;
+  padding: 24px;
+  border-radius: 16px;
+  margin-bottom: 20px;
+}
+header h1 { margin: 0 0 8px; font-size: 25px; }
+header p { margin: 0; color: #d7eadb; }
+h2 { font-size: 19px; }
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.card, .panel {
+  background: white;
+  padding: 18px;
+  border-radius: 13px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 8px #0000000b;
+}
+.stat-label { color: #65776b; font-size: 13px; }
+.stat-value { font-size: 21px; font-weight: bold; margin-top: 9px; }
+input, select, button {
+  width: 100%;
+  padding: 13px;
+  margin: 7px 0;
+  border-radius: 8px;
+  font-size: 15px;
+}
+input, select {
+  border: 1px solid #ccd7ce;
+  background: white;
+}
+button {
+  background: #17643b;
+  color: white;
+  border: 0;
+  font-weight: bold;
+  cursor: pointer;
+}
+button.delete { background: #a63e3e; width: auto; padding: 7px 12px; }
+.entry {
+  border-bottom: 1px solid #e4eae5;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.entry:last-child { border-bottom: 0; }
+.small { color: #728176; font-size: 13px; }
+footer { text-align: center; color: #77847a; padding: 20px 0; }
+@media (max-width: 360px) {
+  body { padding: 12px; }
+  .stat-value { font-size: 17px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌱 Farm Business Assistant</h1>
+  <p>Manage your farm. Track your money. Grow your business.</p>
+</header>
+
+<div class="stats">
+  <div class="card">
+    <div class="stat-label">Total Sales</div>
+    <div class="stat-value" id="sales">₦0</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Total Expenses</div>
+    <div class="stat-value" id="expenses">₦0</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Estimated Profit</div>
+    <div class="stat-value" id="profit">₦0</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Production Recorded</div>
+    <div class="stat-value" id="production">0 kg</div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>💰 Record a Sale</h2>
+  <form id="saleForm">
+    <input id="saleProduct" placeholder="Product name" required>
+    <input id="saleAmount" type="number" min="0.01" step="0.01" placeholder="Sale amount (₦)" required>
+    <button type="submit">Save Sale</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>💸 Record an Expense</h2>
+  <form id="expenseForm">
+    <input id="expenseName" placeholder="Expense description" required>
+    <input id="expenseAmount" type="number" min="0.01" step="0.01" placeholder="Expense amount (₦)" required>
+    <button type="submit">Save Expense</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>🌾 Record Crop Production</h2>
+  <form id="productionForm">
+    <input id="cropName" placeholder="Crop name (e.g. Cassava)" required>
+    <input id="cropAmount" type="number" min="0.01" step="0.01" placeholder="Quantity produced (kg)" required>
+    <button type="submit">Save Production</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>📋 Recent Farm Records</h2>
+  <div id="records">
+    <p class="small">Your records will appear here.</p>
+  </div>
+</div>
+
+<footer>Farm Business Assistant · Built for farmers</footer>
+
+<script>
+const KEY = "farmAssistantRecords";
+
+let records = JSON.parse(localStorage.getItem(KEY) || "[]");
+
+const money = n => "₦" + n.toLocaleString("en-NG", {
+  maximumFractionDigits: 2
+});
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(records));
+  render();
+}
+
+function addRecord(type, name, amount) {
+  records.unshift({
+    id: Date.now() + Math.random(),
+    type, name, amount,
+    date: new Date().toLocaleDateString()
+  });
+  save();
+}
+
+function render() {
+  const sales = records
+    .filter(r => r.type === "Sale")
+    .reduce((sum, r) => sum + r.amount, 0);
+
+  const expenses = records
+    .filter(r => r.type === "Expense")
+    .reduce((sum, r) => sum + r.amount, 0);
+
+  const production = records
+    .filter(r => r.type === "Production")
+    .reduce((sum, r) => sum + r.amount, 0);
+
+  document.getElementById("sales").textContent = money(sales);
+  document.getElementById("expenses").textContent = money(expenses);
+  document.getElementById("profit").textContent = money(sales - expenses);
+  document.getElementById("production").textContent =
+    production.toLocaleString() + " kg";
+
+  const list = document.getElementById("records");
+
+  if (records.length === 0) {
+    list.innerHTML = '<p class="small">No records yet. Add your first farm record above.</p>';
+    return;
+  }
+
+  list.innerHTML = records.map(r => `
+    <div class="entry">
+      <strong>${escapeHTML(r.name)}</strong>
+      <div>${r.type}: ${r.type === "Production" ? r.amount.toLocaleString() + " kg" : money(r.amount)}</div>
+      <div class="small">${r.date}</div>
+      <button class="delete" onclick="removeRecord('${r.id}')">Delete</button>
+    </div>
+  `).join("");
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function removeRecord(id) {
+  records = records.filter(r => String(r.id) !== id);
+  save();
+}
+
+document.getElementById("saleForm").addEventListener("submit", e => {
+  e.preventDefault();
+  addRecord("Sale",
+    document.getElementById("saleProduct").value.trim(),
+    Number(document.getElementById("saleAmount").value));
+  e.target.reset();
+});
+
+document.getElementById("expenseForm").addEventListener("submit", e => {
+  e.preventDefault();
+  addRecord("Expense",
+    document.getElementById("expenseName").value.trim(),
+    Number(document.getElementById("expenseAmount").value));
+  e.target.reset();
+});
+
+document.getElementById("productionForm").addEventListener("submit", e => {
+  e.preventDefault();
+  addRecord("Production",
+    document.getElementById("cropName").value.trim(),
+    Number(document.getElementById("cropAmount").value));
+  e.target.reset();
+});
+
+render();
+</script>
+</body>
+</html>
